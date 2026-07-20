@@ -2006,7 +2006,7 @@ function LoggedInApp({ user, onLogout, adminThemes, setAdminThemes, adminItems, 
   const [logoutConfirm, setLogoutConfirm] = useState(false);
 
   const unreadCount = messages.filter(m=>!m.read).length;
-  const isAdmin = user.nickname === "agitfam" && user.miniCode === "0701";
+  const isAdmin = user.nickname === "아지트팸" && user.miniCode === "agit0701";
 
   const allThemes = useMemo(() =>
     [...BASE_THEMES.filter(t=>!hiddenThemeIds.includes(t.id)), ...adminThemes],
