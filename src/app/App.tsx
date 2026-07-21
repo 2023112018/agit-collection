@@ -751,7 +751,7 @@ function AdminThemeModal({ onAdd, onClose }: {
             <span className="text-xs text-primary font-semibold">{preview ? "이미지 변경" : "이미지 업로드"}</span>
             <input type="file" accept="image/*" className="hidden" onChange={e=>{const f=e.target.files?.[0];if(f){setImgFile(f);setPreview(URL.createObjectURL(f));}}} />
           </label>
-          {preview && <img src={preview} className="mt-2 w-full h-20 object-cover rounded-xl" alt="preview" />}
+          {preview && <img src={preview} className="mt-2 w-32 aspect-square object-cover rounded-xl" alt="preview" />}
         </div>
         {msg && <p className={`text-xs text-center font-semibold ${msg.startsWith("오류")?"text-destructive":"text-emerald-600"}`}>{msg}</p>}
         <button onClick={save} disabled={loading}
@@ -1007,8 +1007,8 @@ function BrowseView({
                   onClick={()=>{ setSelYear(year); setSelMonth(month); setCat("스타일"); setGradeFilter(null); setLevel("items"); }}
                   className="flex items-center gap-3 flex-1 min-w-0 text-left hover:opacity-80 transition active:opacity-60"
                 >
-                  <div className={`w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-gradient-to-br ${CAT_GRADIENT["스타일"]} flex items-center justify-center`}>
-                    {coverImg ? <img src={coverImg} className="w-full h-full object-cover" alt={baseName} /> : <span className="text-2xl">🌟</span>}
+                  <div className={`w-28 aspect-square rounded-xl overflow-hidden shrink-0 bg-gradient-to-br ${CAT_GRADIENT["스타일"]} flex items-center justify-center`}>
+                    {coverImg ? <img src={coverImg} className="w-full h-full object-cover" alt={baseName} /> : <span className="text-3xl">🌟</span>}
                   </div>
                   <div className="flex-1 min-w-0">
                     {editThemeId && themes.find(t=>t.id===editThemeId) ? (
@@ -1028,8 +1028,8 @@ function BrowseView({
                       {year}년 {MONTH_KR[month-1]} · {(() => {
                         const sd = themes.find(t=>t.startDate)?.startDate;
                         const ed = themes.find(t=>t.endDate)?.endDate;
-                        if (sd && ed) return `${sd.replace(/-/g,".")} ~ ${ed.replace(/-/g,".")}`;
-                        return `${year}.${String(month).padStart(2,"0")}.01 ~`;
+                        if (sd && ed) return `${sd.replace(/-/g,".")}. ~ ${ed.replace(/-/g,".")}.`;
+                        return `${year}.${String(month).padStart(2,"0")}.01. ~`;
                       })()}
                     </p>
                     <div className="flex gap-1 mt-1.5 flex-wrap">
@@ -1063,6 +1063,21 @@ function BrowseView({
 
   // ── ITEMS ──
   const baseName = currentTheme?.title.replace(/\s*(스타일|악세사리|룸|행성)\s*$/,"").trim()||"";
+  const missingCats = CATS.filter(c => !allThemes.some(t=>t.year===selYear&&t.month===selMonth&&t.category===c));
+  const hiddenCatsInGroup = CATS.filter(c => {
+    const id = allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id;
+    return id ? hiddenCatTabIds.includes(id) : false;
+  });
+  function addMissingCategory(category: Category) {
+    const sibling = allThemes.find(t=>t.year===selYear&&t.month===selMonth);
+    if (!sibling || !selYear || !selMonth) return;
+    onAddTheme({
+      id: `at-${genId()}`, year: selYear, month: selMonth, category,
+      title: sibling.title, imageUrl: sibling.imageUrl, description: sibling.description,
+      startDate: sibling.startDate, endDate: sibling.endDate,
+    });
+    setCat(category);
+  }
   return (
     <div className="flex flex-col h-full relative">
       <div className="px-4 py-3 flex items-center gap-2 shrink-0 border-b border-border bg-card">
@@ -1095,18 +1110,21 @@ function BrowseView({
             </div>
           );
         })}
-        {isAdmin && CATS.some(c=>{ const id=allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id; return id&&hiddenCatTabIds.includes(id); }) && (
+        {isAdmin && (missingCats.length>0 || hiddenCatsInGroup.length>0) && (
           <div className="relative">
             <button onClick={()=>setShowRestoreCats(v=>!v)} className="h-full px-2 text-[10px] font-bold text-muted-foreground hover:text-primary transition flex flex-col items-center justify-center gap-0.5">
               <span className="w-4 h-4 border-2 border-dashed border-current rounded-full flex items-center justify-center text-[10px]">+</span>
-              <span>복원</span>
+              <span>카테고리</span>
             </button>
             {showRestoreCats && (
-              <div className="absolute right-0 top-full z-30 bg-card border border-border rounded-2xl shadow-xl p-2 min-w-[100px]">
-                {CATS.filter(c=>{ const id=allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id; return id&&hiddenCatTabIds.includes(id); }).map(c=>{
+              <div className="absolute right-0 top-full z-30 bg-card border border-border rounded-2xl shadow-xl p-2 min-w-[120px]">
+                {hiddenCatsInGroup.map(c=>{
                   const id=allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id!;
-                  return <button key={c} onClick={()=>{ onRestoreCatTab(id); setShowRestoreCats(false); }} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-muted transition text-xs font-semibold"><span>{CAT_EMOJI[c]}</span>{c}</button>;
+                  return <button key={c} onClick={()=>{ onRestoreCatTab(id); setShowRestoreCats(false); }} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-muted transition text-xs font-semibold"><span>{CAT_EMOJI[c]}</span>{c} 복원</button>;
                 })}
+                {missingCats.map(c=>(
+                  <button key={c} onClick={()=>{ addMissingCategory(c); setShowRestoreCats(false); }} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-muted transition text-xs font-semibold"><span>{CAT_EMOJI[c]}</span>{c} 추가</button>
+                ))}
               </div>
             )}
           </div>
@@ -1305,8 +1323,8 @@ function CollectionBrowser({
             onClick={()=>{ setSelYear(year); setSelMonth(month); setCat("스타일"); setGradeFilter(null); setLevel("items"); }}
             className="w-full border-b border-border flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition text-left"
           >
-            <div className={`w-14 h-14 rounded-xl overflow-hidden shrink-0 bg-gradient-to-br ${CAT_GRADIENT["스타일"]} flex items-center justify-center`}>
-              {coverImg ? <img src={coverImg} className="w-full h-full object-cover" alt={baseName} /> : <span className="text-xl">🌟</span>}
+            <div className={`w-24 aspect-square rounded-xl overflow-hidden shrink-0 bg-gradient-to-br ${CAT_GRADIENT["스타일"]} flex items-center justify-center`}>
+              {coverImg ? <img src={coverImg} className="w-full h-full object-cover" alt={baseName} /> : <span className="text-2xl">🌟</span>}
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-bold text-sm">{baseName}</p>
