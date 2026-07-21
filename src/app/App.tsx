@@ -120,49 +120,6 @@ const LABEL_META: Record<LabelColor, { label: string; hex: string }> = {
 };
 
 // ════════════════════════════════════════════════════════
-// MOCK DATA GENERATION
-// ════════════════════════════════════════════════════════
-const SEASON: Record<number, string[]> = {
-  1:["눈꽃 겨울","새해 축복","서리꽃"], 2:["발렌타인","봄의 설레임","달콤한 초콜릿"],
-  3:["벚꽃 봄날","새싹","봄바람"], 4:["파스텔 봄비","튤립 가든","봄 소풍"],
-  5:["장미 정원","어린이 축제","초록 숲"], 6:["서머 비치","선셋 오션","바캉스"],
-  7:["트로피컬","선플라워","여름 파티"], 8:["은하수 별빛","불꽃 축제","스타더스트"],
-  9:["단풍 가을","추석 달빛","가을 소풍"], 10:["할로윈 나이트","미스터리","마법의 숲"],
-  11:["낙엽 가을비","코지 카페","가을 감성"], 12:["크리스마스","눈의 여왕","겨울 축제"],
-};
-const ITEM_POOL: Record<Category, string[]> = {
-  스타일:    ["원피스","재킷","블라우스","스커트","팬츠","코트","가디건","니트","셔츠","점프수트"],
-  악세사리:  ["헤어밴드","귀걸이","목걸이","반지","팔찌","헤어핀","리본","버클","브로치","안경"],
-  룸:        ["침대","소파","테이블","선반","조명","카펫","커튼","화분","벽시계","쿠션"],
-  행성:      ["우주선","별자리","달","혜성","행성링","우주복","로켓","위성","망원경","스페이스팟"],
-};
-
-const BASE_THEMES: Theme[] = YEARS.flatMap(year =>
-  Array.from({length:12},(_,i)=>i+1).flatMap(month =>
-    CATS.map((cat,ci) => ({
-      id: `t-${year}-${month}-${cat}`,
-      year, month, category: cat,
-      title: `${SEASON[month][(year-2015+ci)%3]} ${cat}`,
-      description: `${year}년 ${month}월 ${cat} 테마`,
-    }))
-  )
-);
-
-const BASE_ITEMS: Item[] = BASE_THEMES.flatMap(theme => {
-  const pool = ITEM_POOL[theme.category];
-  const cnt = 6 + ((theme.year + theme.month) % 5);
-  const prefix = SEASON[theme.month][(theme.year-2015)%3].split(" ")[0];
-  return Array.from({length:cnt},(_,i) => ({
-    id: `i-${theme.id}-${i}`,
-    themeId: theme.id,
-    name: `${prefix} ${pool[i%pool.length]}`,
-    imageUrl: "",
-    grade: (i===0?"슈퍼레어":i<=2?"레어":"노말") as Grade,
-  }));
-});
-
-
-// ════════════════════════════════════════════════════════
 // HELPERS
 // ════════════════════════════════════════════════════════
 function readLS<T>(key: string, init: T): T {
@@ -2008,10 +1965,10 @@ function LoggedInApp({ user, onLogout, hiddenUserIds, setHiddenUserIds,
   const isAdmin = user.nickname === "아지트팸" && user.miniCode === "agit0701";
 
   const allThemes = useMemo(() =>
-    [...BASE_THEMES.filter(t=>!hiddenThemeIds.includes(t.id)), ...adminThemes],
+    adminThemes.filter(t=>!hiddenThemeIds.includes(t.id)),
   [adminThemes, hiddenThemeIds]);
   const allItems = useMemo(() =>
-    [...BASE_ITEMS.filter(i=>!hiddenItemIds.includes(i.id)), ...adminItems],
+    adminItems.filter(i=>!hiddenItemIds.includes(i.id)),
   [adminItems, hiddenItemIds]);
 
   useEffect(() => {
