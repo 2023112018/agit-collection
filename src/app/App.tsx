@@ -724,8 +724,8 @@ function DateSelect({ label, value, onChange }: {
   );
 }
 
-function AdminThemeModal({ adminThemes, setAdminThemes, onClose }: {
-  adminThemes: Theme[]; setAdminThemes: (t:Theme[])=>void; onClose: ()=>void;
+function AdminThemeModal({ onAdd, onClose }: {
+  onAdd: (t: Theme) => void; onClose: ()=>void;
 }) {
   const today = new Date();
   const fmt = (d:Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -752,10 +752,10 @@ function AdminThemeModal({ adminThemes, setAdminThemes, onClose }: {
     try {
       let imageUrl = "";
       if (imgFile) imageUrl = await cloudinaryUpload(imgFile);
-      setAdminThemes([...adminThemes, {
+      onAdd({
         id:`at-${genId()}`, ...tf, imageUrl, startDate, endDate,
         description: tf.description || `${tf.year}년 ${tf.month}월 ${tf.category} 테마`
-      }]);
+      });
       onClose();
     } catch(e:any) { setMsg("오류: " + e.message); }
     finally { setLoading(false); }
@@ -786,11 +786,6 @@ function AdminThemeModal({ adminThemes, setAdminThemes, onClose }: {
           <label className="text-[10px] font-bold text-muted-foreground">테마 제목</label>
           <input className="w-full mt-0.5 px-3 py-2 rounded-xl bg-muted border border-border text-xs outline-none focus:ring-2 focus:ring-primary/40"
             placeholder="테마 제목" value={tf.title} onChange={e=>setTf(p=>({...p,title:e.target.value}))} />
-        </div>
-        <div>
-          <label className="text-[10px] font-bold text-muted-foreground">설명 (선택)</label>
-          <input className="w-full mt-0.5 px-3 py-2 rounded-xl bg-muted border border-border text-xs outline-none focus:ring-2 focus:ring-primary/40"
-            placeholder="테마 설명" value={tf.description} onChange={e=>setTf(p=>({...p,description:e.target.value}))} />
         </div>
         <div>
           <label className="text-[10px] font-bold text-muted-foreground">대표 이미지 (선택)</label>
@@ -885,15 +880,22 @@ function AdminItemModal({ initial, onSave, onClose }: {
 // ════════════════════════════════════════════════════════
 function BrowseView({
   allThemes, allItems, records, onRecord,
-  isAdmin, adminThemes, setAdminThemes, adminItems, setAdminItems,
+  isAdmin, adminThemes, adminItems,
+  onAddTheme, onUpdateThemeTitle, onDeleteAdminTheme,
+  onAddItem, onUpdateItem, onDeleteAdminItem,
   hiddenThemeIds, onHideTheme, hiddenItemIds, onHideItem,
   hiddenCatTabIds, onHideCatTab, onRestoreCatTab
 }: {
   allThemes: Theme[]; allItems: Item[];
   records: Record<string,ItemRecord>; onRecord: (id:string, r:ItemRecord)=>void;
   isAdmin: boolean;
-  adminThemes: Theme[]; setAdminThemes: (t:Theme[])=>void;
-  adminItems: Item[]; setAdminItems: (i:Item[])=>void;
+  adminThemes: Theme[]; adminItems: Item[];
+  onAddTheme: (t: Theme) => void;
+  onUpdateThemeTitle: (themeId: string, title: string) => void;
+  onDeleteAdminTheme: (themeId: string) => void;
+  onAddItem: (i: Item) => void;
+  onUpdateItem: (itemId: string, name: string, grade: Grade, imageUrl: string) => void;
+  onDeleteAdminItem: (itemId: string) => void;
   hiddenThemeIds: string[]; onHideTheme: (id:string)=>void;
   hiddenItemIds: string[]; onHideItem: (id:string)=>void;
   hiddenCatTabIds: string[]; onHideCatTab: (id:string)=>void; onRestoreCatTab: (id:string)=>void;
@@ -914,16 +916,16 @@ function BrowseView({
   const [showRestoreCats, setShowRestoreCats] = useState(false);
 
   function deleteTheme(themeId: string) {
-    if (adminThemes.some(t=>t.id===themeId)) setAdminThemes(adminThemes.filter(t=>t.id!==themeId));
+    if (adminThemes.some(t=>t.id===themeId)) onDeleteAdminTheme(themeId);
     else onHideTheme(themeId);
   }
   function saveThemeTitle(themeId: string) {
     if (!editThemeTitle.trim()) { setEditThemeId(null); return; }
-    setAdminThemes(adminThemes.map(t=>t.id===themeId?{...t,title:editThemeTitle.trim()}:t));
+    onUpdateThemeTitle(themeId, editThemeTitle.trim());
     setEditThemeId(null);
   }
   function deleteItem(itemId: string) {
-    if (adminItems.some(i=>i.id===itemId)) setAdminItems(adminItems.filter(i=>i.id!==itemId));
+    if (adminItems.some(i=>i.id===itemId)) onDeleteAdminItem(itemId);
     else onHideItem(itemId);
   }
 
@@ -1097,7 +1099,7 @@ function BrowseView({
         })}
       </div>
       {adminThemeModal && (
-        <AdminThemeModal adminThemes={adminThemes} setAdminThemes={setAdminThemes} onClose={()=>setAdminThemeModal(false)} />
+        <AdminThemeModal onAdd={onAddTheme} onClose={()=>setAdminThemeModal(false)} />
       )}
     </div>
   );
@@ -1118,7 +1120,8 @@ function BrowseView({
       <div className="flex border-b border-border shrink-0 bg-card relative">
         {CATS.map(c => {
           const themeId = allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id;
-          const isHidden = themeId ? hiddenCatTabIds.includes(themeId) : false;
+          if (!themeId) return null; // 이 카테고리엔 테마 데이터 자체가 없음 — 표시할 게 없으니 탭도 숨김
+          const isHidden = hiddenCatTabIds.includes(themeId);
           if (isHidden) return null;
           return (
             <div key={c} className="relative flex-1">
@@ -1190,8 +1193,8 @@ function BrowseView({
         <AdminItemModal
           initial={adminItemModal.item}
           onSave={(name,grade,imageUrl)=>{
-            if(adminItemModal.item) setAdminItems(adminItems.map(i=>i.id===adminItemModal.item!.id?{...i,name,grade,imageUrl}:i));
-            else setAdminItems([...adminItems,{id:`ai-${genId()}`,themeId:currentTheme.id,name,imageUrl,grade}]);
+            if(adminItemModal.item) onUpdateItem(adminItemModal.item.id,name,grade,imageUrl);
+            else onAddItem({id:`ai-${genId()}`,themeId:currentTheme.id,name,imageUrl,grade});
             setAdminItemModal(null);
           }}
           onClose={()=>setAdminItemModal(null)}
@@ -1976,17 +1979,10 @@ function BottomNav({ tab, setTab, onHome, isAdmin, friendPendingCount }: {
 // ════════════════════════════════════════════════════════
 // LOGGED-IN APP (user-scoped state)
 // ════════════════════════════════════════════════════════
-function LoggedInApp({ user, onLogout, adminThemes, setAdminThemes, adminItems, setAdminItems,
-  hiddenThemeIds, setHiddenThemeIds, hiddenItemIds, setHiddenItemIds,
-  hiddenCatTabIds, setHiddenCatTabIds, hiddenUserIds, setHiddenUserIds,
+function LoggedInApp({ user, onLogout, hiddenUserIds, setHiddenUserIds,
   registeredAccounts, messages, setMessages,
 }: {
   user: UserProfile; onLogout: ()=>void;
-  adminThemes: Theme[]; setAdminThemes: (t:Theme[])=>void;
-  adminItems: Item[]; setAdminItems: (i:Item[])=>void;
-  hiddenThemeIds: string[]; setHiddenThemeIds: (v:string[])=>void;
-  hiddenItemIds: string[]; setHiddenItemIds: (v:string[])=>void;
-  hiddenCatTabIds: string[]; setHiddenCatTabIds: (v:string[])=>void;
   hiddenUserIds: string[]; setHiddenUserIds: (v:string[])=>void;
   registeredAccounts: UserProfile[];
   messages: InquiryMessage[]; setMessages: (m:InquiryMessage[])=>void;
@@ -1994,6 +1990,13 @@ function LoggedInApp({ user, onLogout, adminThemes, setAdminThemes, adminItems, 
   // ── 보유 아이템: item_records(count/wishlist, 친구도 조회 가능) + item_notes(labels/memo, 본인만) ──
   const [records, setRecords] = useState<Record<string,ItemRecord>>({});
   const [friendPendingCount, setFriendPendingCount] = useState(0);
+
+  // ── 관리자 카탈로그: 테마/아이템 추가 및 숨김목록 — 전부 Supabase에 저장되어 모든 유저에게 공유됨 ──
+  const [adminThemes, setAdminThemes] = useState<Theme[]>([]);
+  const [adminItems, setAdminItems] = useState<Item[]>([]);
+  const [hiddenThemeIds, setHiddenThemeIds] = useState<string[]>([]);
+  const [hiddenItemIds, setHiddenItemIds] = useState<string[]>([]);
+  const [hiddenCatTabIds, setHiddenCatTabIds] = useState<string[]>([]);
 
   const [tab, setTab] = useState<NavTab>("browse");
   const [browseKey, setBrowseKey] = useState(0);
@@ -2010,6 +2013,77 @@ function LoggedInApp({ user, onLogout, adminThemes, setAdminThemes, adminItems, 
   const allItems = useMemo(() =>
     [...BASE_ITEMS.filter(i=>!hiddenItemIds.includes(i.id)), ...adminItems],
   [adminItems, hiddenItemIds]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadCatalog() {
+      const [{ data: themesData }, { data: itemsData }, { data: hiddenData }] = await Promise.all([
+        supabase.from("admin_themes").select("*"),
+        supabase.from("admin_items").select("*"),
+        supabase.from("hidden_ids").select("id,scope"),
+      ]);
+      if (!active) return;
+      setAdminThemes((themesData ?? []).map((t: any) => ({
+        id: t.id, year: t.year, month: t.month, category: t.category, title: t.title,
+        imageUrl: t.image_url, description: t.description, startDate: t.start_date, endDate: t.end_date,
+      })));
+      setAdminItems((itemsData ?? []).map((i: any) => ({
+        id: i.id, themeId: i.theme_id, name: i.name, imageUrl: i.image_url, grade: i.grade,
+      })));
+      setHiddenThemeIds((hiddenData ?? []).filter((h: any) => h.scope==="theme").map((h: any) => h.id));
+      setHiddenItemIds((hiddenData ?? []).filter((h: any) => h.scope==="item").map((h: any) => h.id));
+      setHiddenCatTabIds((hiddenData ?? []).filter((h: any) => h.scope==="cattab").map((h: any) => h.id));
+    }
+    loadCatalog();
+    return () => { active = false; };
+  }, []);
+
+  async function addAdminTheme(theme: Theme) {
+    setAdminThemes(prev => [...prev, theme]);
+    await supabase.from("admin_themes").insert({
+      id: theme.id, year: theme.year, month: theme.month, category: theme.category, title: theme.title,
+      image_url: theme.imageUrl ?? "", description: theme.description ?? "",
+      start_date: theme.startDate ?? "", end_date: theme.endDate ?? "",
+    });
+  }
+  async function updateAdminThemeTitle(themeId: string, title: string) {
+    setAdminThemes(prev => prev.map(t => t.id===themeId ? {...t, title} : t));
+    await supabase.from("admin_themes").update({ title }).eq("id", themeId);
+  }
+  async function deleteAdminTheme(themeId: string) {
+    setAdminThemes(prev => prev.filter(t => t.id !== themeId));
+    await supabase.from("admin_themes").delete().eq("id", themeId);
+  }
+  async function addAdminItem(item: Item) {
+    setAdminItems(prev => [...prev, item]);
+    await supabase.from("admin_items").insert({
+      id: item.id, theme_id: item.themeId, name: item.name, image_url: item.imageUrl ?? "", grade: item.grade,
+    });
+  }
+  async function updateAdminItem(itemId: string, name: string, grade: Grade, imageUrl: string) {
+    setAdminItems(prev => prev.map(i => i.id===itemId ? {...i, name, grade, imageUrl} : i));
+    await supabase.from("admin_items").update({ name, grade, image_url: imageUrl }).eq("id", itemId);
+  }
+  async function deleteAdminItem(itemId: string) {
+    setAdminItems(prev => prev.filter(i => i.id !== itemId));
+    await supabase.from("admin_items").delete().eq("id", itemId);
+  }
+  async function hideThemeId(id: string) {
+    setHiddenThemeIds(prev => [...prev, id]);
+    await supabase.from("hidden_ids").insert({ id, scope: "theme" });
+  }
+  async function hideItemId(id: string) {
+    setHiddenItemIds(prev => [...prev, id]);
+    await supabase.from("hidden_ids").insert({ id, scope: "item" });
+  }
+  async function hideCatTabId(id: string) {
+    setHiddenCatTabIds(prev => [...prev, id]);
+    await supabase.from("hidden_ids").insert({ id, scope: "cattab" });
+  }
+  async function restoreCatTabId(id: string) {
+    setHiddenCatTabIds(prev => prev.filter(x => x !== id));
+    await supabase.from("hidden_ids").delete().eq("id", id).eq("scope", "cattab");
+  }
 
   useEffect(() => {
     let active = true;
@@ -2166,15 +2240,14 @@ function LoggedInApp({ user, onLogout, adminThemes, setAdminThemes, adminItems, 
                 allThemes={allThemes} allItems={allItems}
                 records={records} onRecord={handleRecord}
                 isAdmin={isAdmin}
-                adminThemes={adminThemes} setAdminThemes={setAdminThemes}
-                adminItems={adminItems} setAdminItems={setAdminItems}
-                hiddenThemeIds={hiddenThemeIds}
-                onHideTheme={id=>setHiddenThemeIds([...hiddenThemeIds,id])}
-                hiddenItemIds={hiddenItemIds}
-                onHideItem={id=>setHiddenItemIds([...hiddenItemIds,id])}
+                adminThemes={adminThemes} adminItems={adminItems}
+                onAddTheme={addAdminTheme} onUpdateThemeTitle={updateAdminThemeTitle} onDeleteAdminTheme={deleteAdminTheme}
+                onAddItem={addAdminItem} onUpdateItem={updateAdminItem} onDeleteAdminItem={deleteAdminItem}
+                hiddenThemeIds={hiddenThemeIds} onHideTheme={hideThemeId}
+                hiddenItemIds={hiddenItemIds} onHideItem={hideItemId}
                 hiddenCatTabIds={hiddenCatTabIds}
-                onHideCatTab={id=>setHiddenCatTabIds([...hiddenCatTabIds,id])}
-                onRestoreCatTab={id=>setHiddenCatTabIds(hiddenCatTabIds.filter(x=>x!==id))}
+                onHideCatTab={hideCatTabId}
+                onRestoreCatTab={restoreCatTabId}
               />
             </div>
           )}
@@ -2219,11 +2292,6 @@ function LoggedInApp({ user, onLogout, adminThemes, setAdminThemes, adminItems, 
 // ════════════════════════════════════════════════════════
 export default function App() {
   const [user, setUser] = useLS<UserProfile|null>("agit_user", null);
-  const [adminThemes, setAdminThemes] = useLS<Theme[]>("agit_admin_themes", []);
-  const [adminItems, setAdminItems] = useLS<Item[]>("agit_admin_items", []);
-  const [hiddenThemeIds, setHiddenThemeIds] = useLS<string[]>("agit_hidden_themes", []);
-  const [hiddenItemIds, setHiddenItemIds] = useLS<string[]>("agit_hidden_items", []);
-  const [hiddenCatTabIds, setHiddenCatTabIds] = useLS<string[]>("agit_hidden_cattabs", []);
   const [hiddenUserIds, setHiddenUserIds] = useLS<string[]>("agit_hidden_users", []);
   const [registeredAccounts, setRegisteredAccounts] = useLS<UserProfile[]>("agit_registered_accounts", []);
   const [messages, setMessages] = useLS<InquiryMessage[]>("agit_messages", []);
@@ -2245,11 +2313,6 @@ export default function App() {
       key={user.id}
       user={user}
       onLogout={()=>setUser(null)}
-      adminThemes={adminThemes} setAdminThemes={setAdminThemes}
-      adminItems={adminItems} setAdminItems={setAdminItems}
-      hiddenThemeIds={hiddenThemeIds} setHiddenThemeIds={setHiddenThemeIds}
-      hiddenItemIds={hiddenItemIds} setHiddenItemIds={setHiddenItemIds}
-      hiddenCatTabIds={hiddenCatTabIds} setHiddenCatTabIds={setHiddenCatTabIds}
       hiddenUserIds={hiddenUserIds} setHiddenUserIds={setHiddenUserIds}
       registeredAccounts={registeredAccounts}
       messages={messages} setMessages={setMessages}
