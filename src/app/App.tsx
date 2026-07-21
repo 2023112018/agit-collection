@@ -505,16 +505,18 @@ function GameItemCard({ item, category, record, onClick }: {
   return (
     <button
       onClick={onClick}
-      className={`rounded-xl border-2 p-1 text-left w-full transition-all duration-150 hover:scale-105 active:scale-95 ${
-        isOwned ? "border-amber-300 bg-amber-50" : "border-gray-200 bg-gray-50 hover:border-primary/40"
+      className={`relative rounded-xl border-2 p-1 text-left w-full transition-all duration-150 hover:scale-105 active:scale-95 ${
+        isOwned ? "border-amber-400 bg-amber-50 ring-2 ring-amber-300/60 shadow-md shadow-amber-200/70" : "border-gray-200 bg-gray-50 hover:border-primary/40"
       }`}
     >
-      {/* Crown decoration at top */}
-      <div className="flex justify-center mb-0.5">
-        {item.grade === "슈퍼레어" && <span className="text-[10px] text-amber-500 leading-none">♛ ♛ ♛</span>}
-        {item.grade === "레어" && <span className="text-[10px] text-violet-400 leading-none">♛ ♛</span>}
-        {item.grade === "노말" && <span className="text-[10px] text-gray-300 leading-none">· · ·</span>}
-      </div>
+      {/* Grade ribbon top-left */}
+      {item.grade !== "노말" && (
+        <div className={`absolute -top-1.5 -left-1.5 z-10 px-1.5 py-0.5 rounded-lg text-[8px] font-black text-white shadow ${
+          item.grade === "슈퍼레어" ? "bg-gradient-to-r from-amber-400 to-orange-500" : "bg-gradient-to-r from-violet-400 to-purple-500"
+        }`}>
+          {item.grade}
+        </div>
+      )}
       {/* Image area */}
       <div className={`aspect-square rounded-lg relative flex items-center justify-center overflow-hidden ${
         isOwned ? "bg-amber-100/60" : "bg-white border border-gray-100"
@@ -523,12 +525,6 @@ function GameItemCard({ item, category, record, onClick }: {
           ? <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
           : <span className="text-3xl opacity-70">{CAT_EMOJI[category]}</span>
         }
-        {/* Grade star bottom-left */}
-        {item.grade !== "노말" && (
-          <div className="absolute bottom-0.5 left-0.5">
-            <Star className={`w-3 h-3 ${item.grade==="슈퍼레어"?"fill-amber-400 text-amber-400":"fill-violet-400 text-violet-400"}`} />
-          </div>
-        )}
         {/* Status badge top-right */}
         {isOwned && (
           <div className="absolute top-0.5 right-0.5 w-4 h-4 bg-pink-500 rounded-full flex items-center justify-center shadow">
@@ -548,7 +544,7 @@ function GameItemCard({ item, category, record, onClick }: {
         )}
       </div>
       {/* Item name */}
-      <p className="text-[9px] text-center mt-1 leading-tight line-clamp-2 px-0.5 text-gray-700 font-medium">{item.name}</p>
+      <p className="text-[9px] text-center mt-1 leading-tight line-clamp-2 break-keep px-0.5 text-gray-700 font-medium">{item.name}</p>
       {record?.labels && record.labels.length > 0 && (
         <div className="flex justify-center gap-0.5 mt-0.5">
           {record.labels.map(l => (
@@ -610,9 +606,9 @@ function ItemDetailModal({ item, category, record, onRecord, onClose }: {
       </button>
 
       {/* Content */}
-      <div className="relative z-10 flex flex-col items-center flex-1 px-6 pt-10 pb-6 overflow-y-auto">
+      <div className="relative z-10 flex flex-col items-center flex-1 px-4 pt-8 pb-6 overflow-y-auto">
         {/* Large item image */}
-        <div className="w-52 h-52 rounded-3xl bg-blue-300/20 backdrop-blur-sm border border-white/20 flex items-center justify-center mb-5 shadow-2xl shadow-blue-900/30">
+        <div className="w-full aspect-square rounded-3xl bg-blue-300/20 backdrop-blur-sm border border-white/20 flex items-center justify-center mb-5 shadow-2xl shadow-blue-900/30">
           {item.imageUrl
             ? <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain rounded-3xl" />
             : <span className="text-7xl drop-shadow-lg">{CAT_EMOJI[category]}</span>
@@ -628,7 +624,7 @@ function ItemDetailModal({ item, category, record, onRecord, onClose }: {
         </div>
 
         {/* Item name */}
-        <h2 className="text-white font-extrabold text-lg text-center leading-tight mb-4 drop-shadow-md">{item.name}</h2>
+        <h2 className="text-white font-extrabold text-lg text-center leading-tight break-keep mb-4 drop-shadow-md">{item.name}</h2>
 
         {/* ── Count stepper ── */}
         <p className="text-white/70 text-xs font-semibold mb-2 tracking-wide">현재 보유 갯수</p>
@@ -1133,8 +1129,8 @@ function BrowseView({
               </button>
               {isAdmin && themeId && (
                 <button onClick={e=>{ e.stopPropagation(); onHideCatTab(themeId); if(cat===c){const first=CATS.find(x=>{ const id=allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===x)?.id; return id&&!hiddenCatTabIds.includes(id)&&x!==c;}); if(first) setCat(first);}}}
-                  className="absolute -top-0.5 right-0.5 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center shadow-sm hover:bg-red-600 transition z-20"
-                ><X className="w-2.5 h-2.5 text-white" /></button>
+                  className="absolute -top-1.5 right-0.5 w-6 h-6 p-1 bg-red-500 rounded-full flex items-center justify-center shadow-sm hover:bg-red-600 active:scale-90 transition z-20"
+                ><X className="w-3.5 h-3.5 text-white" /></button>
               )}
             </div>
           );
