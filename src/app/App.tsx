@@ -751,7 +751,7 @@ function AdminThemeModal({ onAdd, onClose }: {
             <span className="text-xs text-primary font-semibold">{preview ? "이미지 변경" : "이미지 업로드"}</span>
             <input type="file" accept="image/*" className="hidden" onChange={e=>{const f=e.target.files?.[0];if(f){setImgFile(f);setPreview(URL.createObjectURL(f));}}} />
           </label>
-          {preview && <img src={preview} className="mt-2 w-32 aspect-square object-cover rounded-xl" alt="preview" />}
+          {preview && <img src={preview} className="mt-2 w-full h-auto max-h-56 object-contain rounded-xl" alt="preview" />}
         </div>
         {msg && <p className={`text-xs text-center font-semibold ${msg.startsWith("오류")?"text-destructive":"text-emerald-600"}`}>{msg}</p>}
         <button onClick={save} disabled={loading}
@@ -1007,9 +1007,10 @@ function BrowseView({
                   onClick={()=>{ setSelYear(year); setSelMonth(month); setCat("스타일"); setGradeFilter(null); setLevel("items"); }}
                   className="flex items-center gap-3 flex-1 min-w-0 text-left hover:opacity-80 transition active:opacity-60"
                 >
-                  <div className={`w-28 aspect-square rounded-xl overflow-hidden shrink-0 bg-gradient-to-br ${CAT_GRADIENT["스타일"]} flex items-center justify-center`}>
-                    {coverImg ? <img src={coverImg} className="w-full h-full object-cover" alt={baseName} /> : <span className="text-3xl">🌟</span>}
-                  </div>
+                  {coverImg
+                    ? <img src={coverImg} className="w-28 h-auto max-h-40 object-contain rounded-xl shrink-0" alt={baseName} />
+                    : <div className={`w-28 aspect-square rounded-xl overflow-hidden shrink-0 bg-gradient-to-br ${CAT_GRADIENT["스타일"]} flex items-center justify-center`}><span className="text-3xl">🌟</span></div>
+                  }
                   <div className="flex-1 min-w-0">
                     {editThemeId && themes.find(t=>t.id===editThemeId) ? (
                       <div className="flex gap-1" onClick={e=>e.stopPropagation()}>
@@ -1022,10 +1023,10 @@ function BrowseView({
                         <button onClick={()=>saveThemeTitle(editThemeId!)} className="px-2 py-1 text-[10px] bg-primary text-white rounded-lg font-bold">저장</button>
                       </div>
                     ) : (
-                      <p className="font-bold text-sm leading-snug">{baseName}</p>
+                      <p className="font-bold text-sm leading-snug break-keep">{baseName}</p>
                     )}
                     <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {year}년 {MONTH_KR[month-1]} · {(() => {
+                      {(() => {
                         const sd = themes.find(t=>t.startDate)?.startDate;
                         const ed = themes.find(t=>t.endDate)?.endDate;
                         if (sd && ed) return `${sd.replace(/-/g,".")}. ~ ${ed.replace(/-/g,".")}.`;
@@ -1033,7 +1034,7 @@ function BrowseView({
                       })()}
                     </p>
                     <div className="flex gap-1 mt-1.5 flex-wrap">
-                      {CATS.map(c=><span key={c} className={`text-[9px] px-1.5 py-0.5 rounded-full border ${CAT_LIGHT[c]}`}>[{c}]</span>)}
+                      {CATS.filter(c=>themes.some(t=>t.category===c)).map(c=><span key={c} className={`text-[9px] px-1.5 py-0.5 rounded-full border ${CAT_LIGHT[c]}`}>[{c}]</span>)}
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -1323,14 +1324,15 @@ function CollectionBrowser({
             onClick={()=>{ setSelYear(year); setSelMonth(month); setCat("스타일"); setGradeFilter(null); setLevel("items"); }}
             className="w-full border-b border-border flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition text-left"
           >
-            <div className={`w-24 aspect-square rounded-xl overflow-hidden shrink-0 bg-gradient-to-br ${CAT_GRADIENT["스타일"]} flex items-center justify-center`}>
-              {coverImg ? <img src={coverImg} className="w-full h-full object-cover" alt={baseName} /> : <span className="text-2xl">🌟</span>}
-            </div>
+            {coverImg
+              ? <img src={coverImg} className="w-24 h-auto max-h-32 object-contain rounded-xl shrink-0" alt={baseName} />
+              : <div className={`w-24 aspect-square rounded-xl overflow-hidden shrink-0 bg-gradient-to-br ${CAT_GRADIENT["스타일"]} flex items-center justify-center`}><span className="text-2xl">🌟</span></div>
+            }
             <div className="flex-1 min-w-0">
-              <p className="font-bold text-sm">{baseName}</p>
+              <p className="font-bold text-sm break-keep">{baseName}</p>
               <p className="text-[10px] text-muted-foreground">{year}년 {MONTH_KR[month-1]}</p>
               <div className="flex gap-1 mt-1 flex-wrap">
-                {CATS.map(c=><span key={c} className={`text-[9px] px-1.5 py-0.5 rounded-full border ${CAT_LIGHT[c]}`}>[{c}]</span>)}
+                {CATS.filter(c=>themes.some(t=>t.category===c)).map(c=><span key={c} className={`text-[9px] px-1.5 py-0.5 rounded-full border ${CAT_LIGHT[c]}`}>[{c}]</span>)}
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
