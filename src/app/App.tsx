@@ -1147,10 +1147,16 @@ function BrowseView({
               <div key={item.id} className="relative group">
                 <GameItemCard item={item} category={cat} record={records[item.id]} onClick={()=>setDetailItem(item)} />
                 {isAdmin && (
-                  <div className="absolute top-0 left-0 right-0 flex gap-0.5 p-0.5 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                    <button onClick={e=>{ e.stopPropagation(); setAdminItemModal({item}); }} className="flex-1 py-0.5 text-[8px] font-bold bg-blue-500/90 text-white rounded-tl-lg flex items-center justify-center gap-0.5"><Edit2 className="w-2.5 h-2.5" />수정</button>
-                    <button onClick={e=>{ e.stopPropagation(); deleteItem(item.id); }} className="flex-1 py-0.5 text-[8px] font-bold bg-red-500/90 text-white rounded-tr-lg flex items-center justify-center gap-0.5"><Trash2 className="w-2.5 h-2.5" />삭제</button>
-                  </div>
+                  <>
+                    <button onClick={e=>{ e.stopPropagation(); setAdminItemModal({item}); }}
+                      title="아이템 수정"
+                      className="absolute top-1 right-1 z-20 w-6 h-6 rounded-full bg-blue-500 text-white shadow-md flex items-center justify-center hover:bg-blue-600 active:scale-90 transition"
+                    ><Edit2 className="w-3 h-3" /></button>
+                    <button onClick={e=>{ e.stopPropagation(); deleteItem(item.id); }}
+                      title="아이템 삭제"
+                      className="absolute top-1 left-1 z-20 w-6 h-6 rounded-full bg-red-500 text-white shadow-md flex items-center justify-center hover:bg-red-600 active:scale-90 transition"
+                    ><Trash2 className="w-3 h-3" /></button>
+                  </>
                 )}
               </div>
             ))}
