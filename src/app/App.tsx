@@ -1361,7 +1361,7 @@ function CollectionBrowser({
         </div>
       </div>
       <div className="flex border-b border-border shrink-0 bg-card">
-        {CATS.map(c=>(
+        {CATS.filter(c=>allThemes.some(t=>t.year===selYear&&t.month===selMonth&&t.category===c)).map(c=>(
           <button key={c} onClick={()=>{ setCat(c); setGradeFilter(null); }}
             className={`flex-1 py-2 text-[10px] font-bold transition-all border-b-2 leading-tight ${cat===c?"border-primary text-primary":"border-transparent text-muted-foreground"}`}
           >
