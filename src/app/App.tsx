@@ -493,12 +493,6 @@ function GameItemCard({ item, category, record, onClick }: {
             ♥
           </div>
         )}
-        {/* count badge */}
-        {isOwned && (
-          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[8px] font-bold text-center py-0.5">
-            보유 {record!.count}개
-          </div>
-        )}
       </div>
       {/* Item name */}
       <p className="text-[9px] text-center mt-1 leading-tight line-clamp-2 break-keep px-0.5 text-gray-700 font-medium">{item.name}</p>
