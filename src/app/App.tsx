@@ -681,17 +681,22 @@ function DateSelect({ label, value, onChange }: {
   );
 }
 
-function AdminThemeModal({ onAdd, onClose }: {
-  onAdd: (t: Theme) => void; onClose: ()=>void;
+function AdminThemeModal({ initial, onAdd, onUpdate, onClose }: {
+  initial?: Theme;
+  onAdd: (t: Theme) => void;
+  onUpdate: (themeId: string, updates: {title:string;imageUrl:string;description:string;startDate:string;endDate:string;year:number;month:number}) => void;
+  onClose: ()=>void;
 }) {
   const today = new Date();
   const fmt = (d:Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-  const [tf, setTf] = useState<{year:number;month:number;category:Category;title:string;description:string}>({
-    year: today.getFullYear(), month: today.getMonth()+1, category:"스타일", title:"", description:""
-  });
-  const [startDate, setStartDate] = useState(fmt(today));
-  const [endDate, setEndDate] = useState(fmt(new Date(today.getTime() + 30*86400000)));
-  const [preview, setPreview] = useState("");
+  const [tf, setTf] = useState<{year:number;month:number;category:Category;title:string;description:string}>(
+    initial
+      ? { year: initial.year, month: initial.month, category: initial.category, title: initial.title, description: initial.description ?? "" }
+      : { year: today.getFullYear(), month: today.getMonth()+1, category:"스타일", title:"", description:"" }
+  );
+  const [startDate, setStartDate] = useState(initial?.startDate || fmt(today));
+  const [endDate, setEndDate] = useState(initial?.endDate || fmt(new Date(today.getTime() + 30*86400000)));
+  const [preview, setPreview] = useState(initial?.imageUrl || "");
   const [imgFile, setImgFile] = useState<File|null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState("");
@@ -707,12 +712,14 @@ function AdminThemeModal({ onAdd, onClose }: {
     if (startDate > endDate) { setMsg("시작일이 종료일보다 늦을 수 없습니다"); return; }
     setLoading(true); setMsg("");
     try {
-      let imageUrl = "";
+      let imageUrl = initial?.imageUrl ?? "";
       if (imgFile) imageUrl = await cloudinaryUpload(imgFile);
-      onAdd({
-        id:`at-${genId()}`, ...tf, imageUrl, startDate, endDate,
-        description: tf.description || `${tf.year}년 ${tf.month}월 ${tf.category} 테마`
-      });
+      const description = tf.description || `${tf.year}년 ${tf.month}월 ${tf.category} 테마`;
+      if (initial) {
+        onUpdate(initial.id, { title: tf.title, imageUrl, description, startDate, endDate, year: tf.year, month: tf.month });
+      } else {
+        onAdd({ id:`at-${genId()}`, ...tf, imageUrl, startDate, endDate, description });
+      }
       onClose();
     } catch(e:any) { setMsg("오류: " + e.message); }
     finally { setLoading(false); }
@@ -722,7 +729,7 @@ function AdminThemeModal({ onAdd, onClose }: {
     <div className="absolute inset-0 z-50 bg-black/50 flex items-end">
       <div className="w-full bg-card rounded-t-3xl p-5 space-y-3 shadow-2xl max-h-[90%] overflow-y-auto">
         <div className="flex items-center justify-between">
-          <h3 className="font-extrabold text-base">새 테마 추가</h3>
+          <h3 className="font-extrabold text-base">{initial ? "테마 수정" : "새 테마 추가"}</h3>
           <button onClick={onClose} className="p-1.5 rounded-xl hover:bg-muted transition"><X className="w-4 h-4" /></button>
         </div>
 
@@ -731,13 +738,19 @@ function AdminThemeModal({ onAdd, onClose }: {
 
         <div>
           <label className="text-[10px] font-bold text-muted-foreground">카테고리</label>
-          <div className="flex gap-1.5 mt-1">
-            {CATS.map(c=>(
-              <button key={c} onClick={()=>setTf(p=>({...p,category:c}))}
-                className={`flex-1 text-xs py-1.5 rounded-xl border font-semibold transition-all ${tf.category===c?"bg-primary text-white border-primary":"bg-muted text-muted-foreground border-border"}`}
-              >{CAT_EMOJI[c]}{c}</button>
-            ))}
-          </div>
+          {initial ? (
+            <div className="mt-1 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-muted text-xs font-semibold text-muted-foreground">
+              {CAT_EMOJI[tf.category]}{tf.category} <span className="text-[9px] opacity-70">(수정 불가)</span>
+            </div>
+          ) : (
+            <div className="flex gap-1.5 mt-1">
+              {CATS.map(c=>(
+                <button key={c} onClick={()=>setTf(p=>({...p,category:c}))}
+                  className={`flex-1 text-xs py-1.5 rounded-xl border font-semibold transition-all ${tf.category===c?"bg-primary text-white border-primary":"bg-muted text-muted-foreground border-border"}`}
+                >{CAT_EMOJI[c]}{c}</button>
+              ))}
+            </div>
+          )}
         </div>
         <div>
           <label className="text-[10px] font-bold text-muted-foreground">테마 제목</label>
@@ -756,7 +769,7 @@ function AdminThemeModal({ onAdd, onClose }: {
         {msg && <p className={`text-xs text-center font-semibold ${msg.startsWith("오류")?"text-destructive":"text-emerald-600"}`}>{msg}</p>}
         <button onClick={save} disabled={loading}
           className="w-full py-2.5 rounded-2xl bg-primary text-white font-bold text-sm hover:opacity-80 transition disabled:opacity-50"
-        >{loading ? "등록 중..." : "테마 등록"}</button>
+        >{loading ? (initial?"수정 중...":"등록 중...") : (initial?"수정 완료":"테마 등록")}</button>
       </div>
     </div>
   );
@@ -838,7 +851,7 @@ function AdminItemModal({ initial, onSave, onClose }: {
 function BrowseView({
   allThemes, allItems, records, onRecord,
   isAdmin, adminThemes, adminItems,
-  onAddTheme, onUpdateThemeTitle, onDeleteAdminTheme,
+  onAddTheme, onUpdateTheme, onDeleteAdminTheme,
   onAddItem, onUpdateItem, onDeleteAdminItem,
   hiddenThemeIds, onHideTheme, hiddenItemIds, onHideItem,
   hiddenCatTabIds, onHideCatTab, onRestoreCatTab
@@ -848,7 +861,7 @@ function BrowseView({
   isAdmin: boolean;
   adminThemes: Theme[]; adminItems: Item[];
   onAddTheme: (t: Theme) => void;
-  onUpdateThemeTitle: (themeId: string, title: string) => void;
+  onUpdateTheme: (themeId: string, updates: {title:string;imageUrl:string;description:string;startDate:string;endDate:string;year:number;month:number}) => void;
   onDeleteAdminTheme: (themeId: string) => void;
   onAddItem: (i: Item) => void;
   onUpdateItem: (itemId: string, name: string, grade: Grade, imageUrl: string) => void;
@@ -868,18 +881,12 @@ function BrowseView({
   const [detailItem, setDetailItem] = useState<Item|null>(null);
   const [adminItemModal, setAdminItemModal] = useState<{item?:Item}|null>(null);
   const [adminThemeModal, setAdminThemeModal] = useState(false);
-  const [editThemeId, setEditThemeId] = useState<string|null>(null);
-  const [editThemeTitle, setEditThemeTitle] = useState("");
+  const [editingTheme, setEditingTheme] = useState<Theme|null>(null);
   const [showRestoreCats, setShowRestoreCats] = useState(false);
 
   function deleteTheme(themeId: string) {
     if (adminThemes.some(t=>t.id===themeId)) onDeleteAdminTheme(themeId);
     else onHideTheme(themeId);
-  }
-  function saveThemeTitle(themeId: string) {
-    if (!editThemeTitle.trim()) { setEditThemeId(null); return; }
-    onUpdateThemeTitle(themeId, editThemeTitle.trim());
-    setEditThemeId(null);
   }
   function deleteItem(itemId: string) {
     if (adminItems.some(i=>i.id===itemId)) onDeleteAdminItem(itemId);
@@ -1012,19 +1019,7 @@ function BrowseView({
                     : <div className={`w-28 aspect-square rounded-xl overflow-hidden shrink-0 bg-gradient-to-br ${CAT_GRADIENT["스타일"]} flex items-center justify-center`}><span className="text-3xl">🌟</span></div>
                   }
                   <div className="flex-1 min-w-0">
-                    {editThemeId && themes.find(t=>t.id===editThemeId) ? (
-                      <div className="flex gap-1" onClick={e=>e.stopPropagation()}>
-                        <input
-                          className="flex-1 px-2 py-1 text-xs rounded-lg bg-muted border border-border outline-none"
-                          value={editThemeTitle} onChange={e=>setEditThemeTitle(e.target.value)}
-                          onKeyDown={e=>{ if(e.key==="Enter") saveThemeTitle(editThemeId!); if(e.key==="Escape") setEditThemeId(null); }}
-                          autoFocus
-                        />
-                        <button onClick={()=>saveThemeTitle(editThemeId!)} className="px-2 py-1 text-[10px] bg-primary text-white rounded-lg font-bold">저장</button>
-                      </div>
-                    ) : (
-                      <p className="font-bold text-sm leading-snug break-keep">{baseName}</p>
-                    )}
+                    <p className="font-bold text-sm leading-snug break-keep">{baseName}</p>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
                       {(() => {
                         const sd = themes.find(t=>t.startDate)?.startDate;
@@ -1042,7 +1037,7 @@ function BrowseView({
                 {isAdmin && (
                   <div className="flex flex-col gap-1 shrink-0">
                     {isAdminGroup && (
-                      <button onClick={e=>{ e.stopPropagation(); const t=themes.find(th=>adminThemes.some(at=>at.id===th.id)); if(t){setEditThemeId(t.id);setEditThemeTitle(baseName);} }}
+                      <button onClick={e=>{ e.stopPropagation(); const t=themes.find(th=>adminThemes.some(at=>at.id===th.id)); if(t) setEditingTheme(t); }}
                         className="w-7 h-7 rounded-lg bg-blue-50 text-blue-500 border border-blue-200 flex items-center justify-center hover:bg-blue-100 transition"
                       ><Edit2 className="w-3 h-3" /></button>
                     )}
@@ -1057,7 +1052,10 @@ function BrowseView({
         })}
       </div>
       {adminThemeModal && (
-        <AdminThemeModal onAdd={onAddTheme} onClose={()=>setAdminThemeModal(false)} />
+        <AdminThemeModal onAdd={onAddTheme} onUpdate={onUpdateTheme} onClose={()=>setAdminThemeModal(false)} />
+      )}
+      {editingTheme && (
+        <AdminThemeModal initial={editingTheme} onAdd={onAddTheme} onUpdate={onUpdateTheme} onClose={()=>setEditingTheme(null)} />
       )}
     </div>
   );
@@ -2029,9 +2027,12 @@ function LoggedInApp({ user, onLogout, hiddenUserIds, setHiddenUserIds,
       start_date: theme.startDate ?? "", end_date: theme.endDate ?? "",
     });
   }
-  async function updateAdminThemeTitle(themeId: string, title: string) {
-    setAdminThemes(prev => prev.map(t => t.id===themeId ? {...t, title} : t));
-    await supabase.from("admin_themes").update({ title }).eq("id", themeId);
+  async function updateAdminTheme(themeId: string, updates: {title:string;imageUrl:string;description:string;startDate:string;endDate:string;year:number;month:number}) {
+    setAdminThemes(prev => prev.map(t => t.id===themeId ? {...t, ...updates} : t));
+    await supabase.from("admin_themes").update({
+      title: updates.title, image_url: updates.imageUrl, description: updates.description,
+      start_date: updates.startDate, end_date: updates.endDate, year: updates.year, month: updates.month,
+    }).eq("id", themeId);
   }
   async function deleteAdminTheme(themeId: string) {
     setAdminThemes(prev => prev.filter(t => t.id !== themeId));
@@ -2224,7 +2225,7 @@ function LoggedInApp({ user, onLogout, hiddenUserIds, setHiddenUserIds,
                 records={records} onRecord={handleRecord}
                 isAdmin={isAdmin}
                 adminThemes={adminThemes} adminItems={adminItems}
-                onAddTheme={addAdminTheme} onUpdateThemeTitle={updateAdminThemeTitle} onDeleteAdminTheme={deleteAdminTheme}
+                onAddTheme={addAdminTheme} onUpdateTheme={updateAdminTheme} onDeleteAdminTheme={deleteAdminTheme}
                 onAddItem={addAdminItem} onUpdateItem={updateAdminItem} onDeleteAdminItem={deleteAdminItem}
                 hiddenThemeIds={hiddenThemeIds} onHideTheme={hideThemeId}
                 hiddenItemIds={hiddenItemIds} onHideItem={hideItemId}
