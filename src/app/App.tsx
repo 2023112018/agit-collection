@@ -29,6 +29,7 @@ interface Theme {
   category: Category; title: string;
   imageUrl?: string; description?: string;
   startDate?: string; endDate?: string;
+  createdAt?: string;
 }
 interface Item {
   id: string; themeId: string; name: string;
@@ -900,7 +901,9 @@ function BrowseView({
       g.themes.push(t);
       if (!g.coverImg && t.imageUrl) g.coverImg = t.imageUrl;
     });
-    let list = Array.from(map.values()).sort((a,b)=>(b.year*100+b.month)-(a.year*100+a.month));
+    const latestCreated = (g: {themes: Theme[]}) =>
+      Math.max(...g.themes.map(t => t.createdAt ? new Date(t.createdAt).getTime() : 0));
+    let list = Array.from(map.values()).sort((a,b)=>latestCreated(b)-latestCreated(a));
     if (yearFilter) list = list.filter(g=>g.year===yearFilter);
     if (themeSearch.trim()) {
       const q = themeSearch.toLowerCase();
@@ -1223,7 +1226,9 @@ function CollectionBrowser({
       g.themes.push(t);
       if (!g.coverImg && t.imageUrl) g.coverImg = t.imageUrl;
     });
-    let list = Array.from(map.values()).sort((a,b)=>(b.year*100+b.month)-(a.year*100+a.month));
+    const latestCreated = (g: {themes: Theme[]}) =>
+      Math.max(...g.themes.map(t => t.createdAt ? new Date(t.createdAt).getTime() : 0));
+    let list = Array.from(map.values()).sort((a,b)=>latestCreated(b)-latestCreated(a));
     if (yearFilter) list = list.filter(g=>g.year===yearFilter);
     if (themeSearch.trim()) { const q=themeSearch.toLowerCase(); list=list.filter(g=>g.baseName.toLowerCase().includes(q)||String(g.year).includes(q)); }
     return list;
@@ -2009,6 +2014,7 @@ function LoggedInApp({ user, onLogout, hiddenUserIds, setHiddenUserIds,
       setAdminThemes((themesData ?? []).map((t: any) => ({
         id: t.id, year: t.year, month: t.month, category: t.category, title: t.title,
         imageUrl: t.image_url, description: t.description, startDate: t.start_date, endDate: t.end_date,
+        createdAt: t.created_at,
       })));
       setAdminItems((itemsData ?? []).map((i: any) => ({
         id: i.id, themeId: i.theme_id, name: i.name, imageUrl: i.image_url, grade: i.grade,
@@ -2022,6 +2028,7 @@ function LoggedInApp({ user, onLogout, hiddenUserIds, setHiddenUserIds,
   }, []);
 
   async function addAdminTheme(theme: Theme) {
+    theme = { ...theme, createdAt: new Date().toISOString() };
     setAdminThemes(prev => [...prev, theme]);
     await supabase.from("admin_themes").insert({
       id: theme.id, year: theme.year, month: theme.month, category: theme.category, title: theme.title,
