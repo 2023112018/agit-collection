@@ -12,6 +12,9 @@ create table public.admin_themes (
   created_at timestamptz not null default now()
 );
 
+-- 2026-08-03 추가: 메인 분류(일반/미니/중없뽑 등) 스코프 — 기존 행은 전부 '일반/미니/중없뽑'으로 백필됨
+alter table public.admin_themes add column main_category text not null default '일반/미니/중없뽑';
+
 alter table public.admin_themes enable row level security;
 
 create policy "Everyone can view admin themes"

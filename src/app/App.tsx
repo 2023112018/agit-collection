@@ -10,7 +10,7 @@ import { supabase } from "./supabaseClient";
 // ════════════════════════════════════════════════════════
 // TYPES
 // ════════════════════════════════════════════════════════
-type MainCategory = "일반/미니/중없뽐" | "콜라보/이벤트/한국제작" | "VIP 라운지 현질템" | "접속 보상" | "레벨업 보상" | "룰렛/시즌제/마향" | "상점";
+type MainCategory = "일반/미니/중없뽑" | "콜라보/이벤트/한국제작" | "VIP 라운지 현질템" | "접속 보상" | "레벨업 보상" | "룰렛/시즌제/마향" | "상점";
 type Category = "스타일" | "악세사리" | "룸" | "행성";
 type Grade = "슈퍼레어" | "레어" | "노말";
 type ItemStatus = "owned" | "duplicate" | "wishlist";
@@ -26,7 +26,7 @@ interface ItemRecord {
 
 interface Theme {
   id: string; year: number; month: number;
-  category: Category; title: string;
+  category: Category; title: string; mainCategory: MainCategory;
   imageUrl?: string; description?: string;
   startDate?: string; endDate?: string;
 }
@@ -54,9 +54,9 @@ interface GlobalFriendRequest {
 const CATS: Category[] = ["스타일", "악세사리", "룸", "행성"];
 const GRADES: Grade[] = ["슈퍼레어", "레어", "노말"];
 const YEARS = Array.from({ length: 12 }, (_, i) => 2015 + i);
-const MAIN_CATS: MainCategory[] = ["일반/미니/중없뽐","콜라보/이벤트/한국제작","VIP 라운지 현질템","접속 보상","레벨업 보상","룰렛/시즌제/마향","상점"];
+const MAIN_CATS: MainCategory[] = ["일반/미니/중없뽑","콜라보/이벤트/한국제작","VIP 라운지 현질템","접속 보상","레벨업 보상","룰렛/시즌제/마향","상점"];
 const MAIN_CAT_EMOJI: Record<MainCategory, string> = {
-  "일반/미니/중없뽐": "👗",
+  "일반/미니/중없뽑": "👗",
   "콜라보/이벤트/한국제작": "🎭",
   "VIP 라운지 현질템": "👑",
   "접속 보상": "📅",
@@ -65,7 +65,7 @@ const MAIN_CAT_EMOJI: Record<MainCategory, string> = {
   "상점": "🛍️",
 };
 const MAIN_CAT_COLOR: Record<MainCategory, string> = {
-  "일반/미니/중없뽐": "from-pink-400 to-rose-500",
+  "일반/미니/중없뽑": "from-pink-400 to-rose-500",
   "콜라보/이벤트/한국제작": "from-purple-400 to-indigo-500",
   "VIP 라운지 현질템": "from-amber-400 to-orange-500",
   "접속 보상": "from-cyan-400 to-blue-500",
@@ -675,10 +675,11 @@ function DateSelect({ label, value, onChange }: {
   );
 }
 
-function AdminThemeModal({ initial, onAdd, onUpdate, onClose }: {
+function AdminThemeModal({ initial, mainCat, onAdd, onUpdate, onClose }: {
   initial?: Theme;
-  onAdd: (t: Theme) => void;
-  onUpdate: (themeId: string, updates: {title:string;imageUrl:string;description:string;startDate:string;endDate:string;year:number;month:number}) => void;
+  mainCat: MainCategory;
+  onAdd: (t: Theme) => Promise<void>;
+  onUpdate: (themeId: string, updates: {title:string;imageUrl:string;description:string;startDate:string;endDate:string;year:number;month:number}) => Promise<void>;
   onClose: ()=>void;
 }) {
   const today = new Date();
@@ -710,9 +711,9 @@ function AdminThemeModal({ initial, onAdd, onUpdate, onClose }: {
       if (imgFile) imageUrl = await cloudinaryUpload(imgFile);
       const description = tf.description || `${tf.year}년 ${tf.month}월 ${tf.category} 테마`;
       if (initial) {
-        onUpdate(initial.id, { title: tf.title, imageUrl, description, startDate, endDate, year: tf.year, month: tf.month });
+        await onUpdate(initial.id, { title: tf.title, imageUrl, description, startDate, endDate, year: tf.year, month: tf.month });
       } else {
-        onAdd({ id:`at-${genId()}`, ...tf, imageUrl, startDate, endDate, description });
+        await onAdd({ id:`at-${genId()}`, ...tf, mainCategory: mainCat, imageUrl, startDate, endDate, description });
       }
       onClose();
     } catch(e:any) { setMsg("오류: " + e.message); }
@@ -774,7 +775,7 @@ function AdminThemeModal({ initial, onAdd, onUpdate, onClose }: {
 // ════════════════════════════════════════════════════════
 function AdminItemModal({ initial, onSave, onClose }: {
   initial?: Partial<Item>;
-  onSave: (name: string, grade: Grade, imageUrl: string) => void;
+  onSave: (name: string, grade: Grade, imageUrl: string) => Promise<void>;
   onClose: () => void;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
@@ -782,6 +783,7 @@ function AdminItemModal({ initial, onSave, onClose }: {
   const [preview, setPreview] = useState(initial?.imageUrl ?? "");
   const [imageUrl, setImageUrl] = useState(initial?.imageUrl ?? "");
   const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -794,9 +796,14 @@ function AdminItemModal({ initial, onSave, onClose }: {
     finally { setUploading(false); }
   }
 
-  function submit() {
+  async function submit() {
     if (!name.trim()) { setErr("아이템 이름을 입력하세요"); return; }
-    onSave(name.trim(), grade, imageUrl);
+    setSaving(true); setErr("");
+    try {
+      await onSave(name.trim(), grade, imageUrl);
+      onClose();
+    } catch(e:any) { setErr("오류: " + e.message); }
+    finally { setSaving(false); }
   }
 
   return (
@@ -831,9 +838,9 @@ function AdminItemModal({ initial, onSave, onClose }: {
           {preview && <img src={preview} className="mt-2 w-full h-20 object-cover rounded-xl" alt="preview" />}
         </div>
         {err && <p className="text-xs text-destructive text-center">{err}</p>}
-        <button onClick={submit} disabled={uploading}
+        <button onClick={submit} disabled={uploading || saving}
           className="w-full py-2.5 rounded-2xl bg-primary text-white font-bold text-sm hover:opacity-80 transition disabled:opacity-50"
-        >{initial?.id ? "수정 완료" : "추가"}</button>
+        >{saving ? "저장 중..." : initial?.id ? "수정 완료" : "추가"}</button>
       </div>
     </div>
   );
@@ -854,12 +861,12 @@ function BrowseView({
   records: Record<string,ItemRecord>; onRecord: (id:string, r:ItemRecord)=>void;
   isAdmin: boolean;
   adminThemes: Theme[]; adminItems: Item[];
-  onAddTheme: (t: Theme) => void;
-  onUpdateTheme: (themeId: string, updates: {title:string;imageUrl:string;description:string;startDate:string;endDate:string;year:number;month:number}) => void;
-  onDeleteAdminTheme: (themeId: string) => void;
-  onAddItem: (i: Item) => void;
-  onUpdateItem: (itemId: string, name: string, grade: Grade, imageUrl: string) => void;
-  onDeleteAdminItem: (itemId: string) => void;
+  onAddTheme: (t: Theme) => Promise<void>;
+  onUpdateTheme: (themeId: string, updates: {title:string;imageUrl:string;description:string;startDate:string;endDate:string;year:number;month:number}) => Promise<void>;
+  onDeleteAdminTheme: (themeId: string) => Promise<void>;
+  onAddItem: (i: Item) => Promise<void>;
+  onUpdateItem: (itemId: string, name: string, grade: Grade, imageUrl: string) => Promise<void>;
+  onDeleteAdminItem: (itemId: string) => Promise<void>;
   hiddenThemeIds: string[]; onHideTheme: (id:string)=>void;
   hiddenItemIds: string[]; onHideItem: (id:string)=>void;
   hiddenCatTabIds: string[]; onHideCatTab: (id:string)=>void; onRestoreCatTab: (id:string)=>void;
@@ -887,10 +894,15 @@ function BrowseView({
     else onHideItem(itemId);
   }
 
+  // Themes scoped to the currently selected main category
+  const themesInMainCat = useMemo(() =>
+    allThemes.filter(t=>t.mainCategory===mainCat)
+  , [allThemes, mainCat]);
+
   // All theme groups sorted newest first, with search+year filter
   const themeGroups = useMemo(() => {
     const map = new Map<string, {year:number;month:number;baseName:string;themes:Theme[];coverImg:string}>();
-    allThemes.forEach(t => {
+    themesInMainCat.forEach(t => {
       const key = `${t.year}-${t.month}`;
       if (!map.has(key)) map.set(key, {
         year: t.year, month: t.month,
@@ -908,16 +920,16 @@ function BrowseView({
       list = list.filter(g=>g.baseName.toLowerCase().includes(q)||String(g.year).includes(q));
     }
     return list;
-  }, [allThemes, yearFilter, themeSearch]);
+  }, [themesInMainCat, yearFilter, themeSearch]);
 
   const availableYears = useMemo(() => {
-    const ys = new Set(allThemes.map(t=>t.year));
+    const ys = new Set(themesInMainCat.map(t=>t.year));
     return [...ys].sort((a,b)=>b-a);
-  }, [allThemes]);
+  }, [themesInMainCat]);
 
   const currentTheme = useMemo(() =>
-    (selYear && selMonth) ? allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===cat)||null : null
-  , [selYear, selMonth, cat, allThemes]);
+    (selYear && selMonth) ? themesInMainCat.find(t=>t.year===selYear&&t.month===selMonth&&t.category===cat)||null : null
+  , [selYear, selMonth, cat, themesInMainCat]);
 
   const currentItems = useMemo(() => {
     if (!currentTheme) return [];
@@ -928,11 +940,11 @@ function BrowseView({
   const monthStats = useMemo(() => {
     if (!selYear || !selMonth) return { total: 0, obtained: 0 };
     const monthItems = allItems.filter(i => {
-      const t = allThemes.find(th=>th.id===i.themeId);
+      const t = themesInMainCat.find(th=>th.id===i.themeId);
       return t?.year===selYear && t?.month===selMonth;
     });
     return { total: monthItems.length, obtained: monthItems.filter(i=>(records[i.id]?.count??0)>0).length };
-  }, [selYear, selMonth, allItems, allThemes, records]);
+  }, [selYear, selMonth, allItems, themesInMainCat, records]);
 
   // ── MAIN CATEGORY ──
   if (level === "maincat") return (
@@ -1045,27 +1057,27 @@ function BrowseView({
           );
         })}
       </div>
-      {adminThemeModal && (
-        <AdminThemeModal onAdd={onAddTheme} onUpdate={onUpdateTheme} onClose={()=>setAdminThemeModal(false)} />
+      {adminThemeModal && mainCat && (
+        <AdminThemeModal mainCat={mainCat} onAdd={onAddTheme} onUpdate={onUpdateTheme} onClose={()=>setAdminThemeModal(false)} />
       )}
       {editingTheme && (
-        <AdminThemeModal initial={editingTheme} onAdd={onAddTheme} onUpdate={onUpdateTheme} onClose={()=>setEditingTheme(null)} />
+        <AdminThemeModal initial={editingTheme} mainCat={editingTheme.mainCategory} onAdd={onAddTheme} onUpdate={onUpdateTheme} onClose={()=>setEditingTheme(null)} />
       )}
     </div>
   );
 
   // ── ITEMS ──
   const baseName = currentTheme?.title.replace(/\s*(스타일|악세사리|룸|행성)\s*$/,"").trim()||"";
-  const missingCats = CATS.filter(c => !allThemes.some(t=>t.year===selYear&&t.month===selMonth&&t.category===c));
+  const missingCats = CATS.filter(c => !themesInMainCat.some(t=>t.year===selYear&&t.month===selMonth&&t.category===c));
   const hiddenCatsInGroup = CATS.filter(c => {
-    const id = allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id;
+    const id = themesInMainCat.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id;
     return id ? hiddenCatTabIds.includes(id) : false;
   });
   function addMissingCategory(category: Category) {
-    const sibling = allThemes.find(t=>t.year===selYear&&t.month===selMonth);
+    const sibling = themesInMainCat.find(t=>t.year===selYear&&t.month===selMonth);
     if (!sibling || !selYear || !selMonth) return;
     onAddTheme({
-      id: `at-${genId()}`, year: selYear, month: selMonth, category,
+      id: `at-${genId()}`, year: selYear, month: selMonth, category, mainCategory: sibling.mainCategory,
       title: sibling.title, imageUrl: sibling.imageUrl, description: sibling.description,
       startDate: sibling.startDate, endDate: sibling.endDate,
     });
@@ -1084,7 +1096,7 @@ function BrowseView({
       </div>
       <div className="flex border-b border-border shrink-0 bg-card relative">
         {CATS.map(c => {
-          const themeId = allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id;
+          const themeId = themesInMainCat.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id;
           if (!themeId) return null; // 이 카테고리엔 테마 데이터 자체가 없음 — 표시할 게 없으니 탭도 숨김
           const isHidden = hiddenCatTabIds.includes(themeId);
           if (isHidden) return null;
@@ -1096,7 +1108,7 @@ function BrowseView({
                 <span className="block text-base leading-none">{CAT_EMOJI[c]}</span>{c}
               </button>
               {isAdmin && themeId && (
-                <button onClick={e=>{ e.stopPropagation(); onHideCatTab(themeId); if(cat===c){const first=CATS.find(x=>{ const id=allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===x)?.id; return id&&!hiddenCatTabIds.includes(id)&&x!==c;}); if(first) setCat(first);}}}
+                <button onClick={e=>{ e.stopPropagation(); onHideCatTab(themeId); if(cat===c){const first=CATS.find(x=>{ const id=themesInMainCat.find(t=>t.year===selYear&&t.month===selMonth&&t.category===x)?.id; return id&&!hiddenCatTabIds.includes(id)&&x!==c;}); if(first) setCat(first);}}}
                   className="absolute -top-1.5 right-0.5 w-6 h-6 p-1 bg-red-500 rounded-full flex items-center justify-center shadow-sm hover:bg-red-600 active:scale-90 transition z-20"
                 ><X className="w-3.5 h-3.5 text-white" /></button>
               )}
@@ -1112,7 +1124,7 @@ function BrowseView({
             {showRestoreCats && (
               <div className="absolute right-0 top-full z-30 bg-card border border-border rounded-2xl shadow-xl p-2 min-w-[120px]">
                 {hiddenCatsInGroup.map(c=>{
-                  const id=allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id!;
+                  const id=themesInMainCat.find(t=>t.year===selYear&&t.month===selMonth&&t.category===c)?.id!;
                   return <button key={c} onClick={()=>{ onRestoreCatTab(id); setShowRestoreCats(false); }} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-muted transition text-xs font-semibold"><span>{CAT_EMOJI[c]}</span>{c} 복원</button>;
                 })}
                 {missingCats.map(c=>(
@@ -1166,9 +1178,9 @@ function BrowseView({
       {adminItemModal && currentTheme && (
         <AdminItemModal
           initial={adminItemModal.item}
-          onSave={(name,grade,imageUrl)=>{
-            if(adminItemModal.item) onUpdateItem(adminItemModal.item.id,name,grade,imageUrl);
-            else onAddItem({id:`ai-${genId()}`,themeId:currentTheme.id,name,imageUrl,grade});
+          onSave={async (name,grade,imageUrl)=>{
+            if(adminItemModal.item) await onUpdateItem(adminItemModal.item.id,name,grade,imageUrl);
+            else await onAddItem({id:`ai-${genId()}`,themeId:currentTheme.id,name,imageUrl,grade});
             setAdminItemModal(null);
           }}
           onClose={()=>setAdminItemModal(null)}
@@ -1206,9 +1218,13 @@ function CollectionBrowser({
     setLabelFilter(prev => prev.includes(l) ? prev.filter(x=>x!==l) : [...prev, l]);
   }
 
+  const themesInMainCat = useMemo(() =>
+    allThemes.filter(t=>t.mainCategory===mainCat)
+  , [allThemes, mainCat]);
+
   const themeGroups = useMemo(() => {
     const map = new Map<string, {year:number;month:number;baseName:string;themes:Theme[];coverImg:string}>();
-    allThemes.forEach(t => {
+    themesInMainCat.forEach(t => {
       const key = `${t.year}-${t.month}`;
       if (!map.has(key)) map.set(key, { year:t.year, month:t.month, baseName:t.title.replace(/\s*(스타일|악세사리|룸|행성)\s*$/,"").trim(), themes:[], coverImg:"" });
       const g = map.get(key)!;
@@ -1219,16 +1235,16 @@ function CollectionBrowser({
     if (yearFilter) list = list.filter(g=>g.year===yearFilter);
     if (themeSearch.trim()) { const q=themeSearch.toLowerCase(); list=list.filter(g=>g.baseName.toLowerCase().includes(q)||String(g.year).includes(q)); }
     return list;
-  }, [allThemes, yearFilter, themeSearch]);
+  }, [themesInMainCat, yearFilter, themeSearch]);
 
   const availableYears = useMemo(() => {
-    const ys = new Set(allThemes.map(t=>t.year));
+    const ys = new Set(themesInMainCat.map(t=>t.year));
     return [...ys].sort((a,b)=>b-a);
-  }, [allThemes]);
+  }, [themesInMainCat]);
 
   const currentTheme = useMemo(() =>
-    (selYear&&selMonth) ? allThemes.find(t=>t.year===selYear&&t.month===selMonth&&t.category===cat)||null : null
-  , [selYear,selMonth,cat,allThemes]);
+    (selYear&&selMonth) ? themesInMainCat.find(t=>t.year===selYear&&t.month===selMonth&&t.category===cat)||null : null
+  , [selYear,selMonth,cat,themesInMainCat]);
 
   const currentItems = useMemo(() => {
     if (!currentTheme) return [];
@@ -1355,7 +1371,7 @@ function CollectionBrowser({
         </div>
       </div>
       <div className="flex border-b border-border shrink-0 bg-card">
-        {CATS.filter(c=>allThemes.some(t=>t.year===selYear&&t.month===selMonth&&t.category===c)).map(c=>(
+        {CATS.filter(c=>themesInMainCat.some(t=>t.year===selYear&&t.month===selMonth&&t.category===c)).map(c=>(
           <button key={c} onClick={()=>{ setCat(c); setGradeFilter(null); }}
             className={`flex-1 py-2 text-[10px] font-bold transition-all border-b-2 leading-tight ${cat===c?"border-primary text-primary":"border-transparent text-muted-foreground"}`}
           >
@@ -2000,6 +2016,7 @@ function LoggedInApp({ user, onLogout, hiddenUserIds, setHiddenUserIds,
       if (!active) return;
       setAdminThemes((themesData ?? []).map((t: any) => ({
         id: t.id, year: t.year, month: t.month, category: t.category, title: t.title,
+        mainCategory: (t.main_category ?? "일반/미니/중없뽑") as MainCategory,
         imageUrl: t.image_url, description: t.description, startDate: t.start_date, endDate: t.end_date,
       })));
       setAdminItems((itemsData ?? []).map((i: any) => ({
@@ -2015,36 +2032,47 @@ function LoggedInApp({ user, onLogout, hiddenUserIds, setHiddenUserIds,
 
   async function addAdminTheme(theme: Theme) {
     setAdminThemes(prev => [...prev, theme]);
-    await supabase.from("admin_themes").insert({
+    const { error } = await supabase.from("admin_themes").insert({
       id: theme.id, year: theme.year, month: theme.month, category: theme.category, title: theme.title,
+      main_category: theme.mainCategory,
       image_url: theme.imageUrl ?? "", description: theme.description ?? "",
       start_date: theme.startDate ?? "", end_date: theme.endDate ?? "",
     });
+    if (error) { setAdminThemes(prev => prev.filter(t => t.id !== theme.id)); throw error; }
   }
   async function updateAdminTheme(themeId: string, updates: {title:string;imageUrl:string;description:string;startDate:string;endDate:string;year:number;month:number}) {
+    const prevTheme = adminThemes.find(t => t.id === themeId);
     setAdminThemes(prev => prev.map(t => t.id===themeId ? {...t, ...updates} : t));
-    await supabase.from("admin_themes").update({
+    const { error } = await supabase.from("admin_themes").update({
       title: updates.title, image_url: updates.imageUrl, description: updates.description,
       start_date: updates.startDate, end_date: updates.endDate, year: updates.year, month: updates.month,
     }).eq("id", themeId);
+    if (error) { if (prevTheme) setAdminThemes(prev => prev.map(t => t.id===themeId ? prevTheme : t)); throw error; }
   }
   async function deleteAdminTheme(themeId: string) {
+    const prevTheme = adminThemes.find(t => t.id === themeId);
     setAdminThemes(prev => prev.filter(t => t.id !== themeId));
-    await supabase.from("admin_themes").delete().eq("id", themeId);
+    const { error } = await supabase.from("admin_themes").delete().eq("id", themeId);
+    if (error) { if (prevTheme) setAdminThemes(prev => [...prev, prevTheme]); throw error; }
   }
   async function addAdminItem(item: Item) {
     setAdminItems(prev => [...prev, item]);
-    await supabase.from("admin_items").insert({
+    const { error } = await supabase.from("admin_items").insert({
       id: item.id, theme_id: item.themeId, name: item.name, image_url: item.imageUrl ?? "", grade: item.grade,
     });
+    if (error) { setAdminItems(prev => prev.filter(i => i.id !== item.id)); throw error; }
   }
   async function updateAdminItem(itemId: string, name: string, grade: Grade, imageUrl: string) {
+    const prevItem = adminItems.find(i => i.id === itemId);
     setAdminItems(prev => prev.map(i => i.id===itemId ? {...i, name, grade, imageUrl} : i));
-    await supabase.from("admin_items").update({ name, grade, image_url: imageUrl }).eq("id", itemId);
+    const { error } = await supabase.from("admin_items").update({ name, grade, image_url: imageUrl }).eq("id", itemId);
+    if (error) { if (prevItem) setAdminItems(prev => prev.map(i => i.id===itemId ? prevItem : i)); throw error; }
   }
   async function deleteAdminItem(itemId: string) {
+    const prevItem = adminItems.find(i => i.id === itemId);
     setAdminItems(prev => prev.filter(i => i.id !== itemId));
-    await supabase.from("admin_items").delete().eq("id", itemId);
+    const { error } = await supabase.from("admin_items").delete().eq("id", itemId);
+    if (error) { if (prevItem) setAdminItems(prev => [...prev, prevItem]); throw error; }
   }
   async function hideThemeId(id: string) {
     setHiddenThemeIds(prev => [...prev, id]);
